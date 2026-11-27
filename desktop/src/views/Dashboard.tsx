@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { Bar, Card, ErrorBox, PageHeader, Ring, Sparkline, Spinner } from '../components/ui';
+import { AnimatedNumber, Skeleton } from '../components/motion';
+import { Bar, Card, ErrorBox, PageHeader, Ring, Sparkline } from '../components/ui';
 import { bytes, level, pct, rate } from '../format';
 import type { StatusSnapshot } from '../shared/types';
 
@@ -47,7 +48,19 @@ export function Dashboard({ intervalSec, active }: { intervalSec: number; active
     return (
       <div className="page">
         <PageHeader title="Status" subtitle="Live system health from mo status" />
-        {error ? <ErrorBox error={error} /> : <div className="center-fill"><Spinner size={22} /></div>}
+        {error ? (
+          <ErrorBox error={error} />
+        ) : (
+          <div className="grid grid-dash">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <section key={i} className={`card ${i === 4 ? 'span-2' : ''}`}>
+                <Skeleton w="40%" h={12} />
+                <Skeleton h={40} r={10} />
+                <Skeleton w="70%" h={10} />
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -69,7 +82,7 @@ export function Dashboard({ intervalSec, active }: { intervalSec: number; active
 
       <div className="grid grid-dash">
         <Card className="health-card">
-          <Ring value={snap.health_score} label={snap.health_score} sub="health" />
+          <Ring value={snap.health_score} label={<AnimatedNumber value={snap.health_score} />} sub="health" />
           <div>
             <h2>System health</h2>
             <p className="muted">{snap.health_score_msg || 'All good'}</p>
@@ -82,7 +95,7 @@ export function Dashboard({ intervalSec, active }: { intervalSec: number; active
           </div>
         </Card>
 
-        <Card title="CPU" extra={<span className="metric">{pct(snap.cpu.usage)}</span>}>
+        <Card title="CPU" extra={<span className="metric"><AnimatedNumber value={snap.cpu.usage} duration={600} format={(n) => `${Math.round(n)}%`} /></span>}>
           <Sparkline data={h.cpu} max={100} />
           <div className="cores">
             {snap.cpu.per_core.map((v, i) => (
@@ -97,7 +110,7 @@ export function Dashboard({ intervalSec, active }: { intervalSec: number; active
           </p>
         </Card>
 
-        <Card title="Memory" extra={<span className="metric">{pct(snap.memory.used_percent)}</span>}>
+        <Card title="Memory" extra={<span className="metric"><AnimatedNumber value={snap.memory.used_percent} duration={600} format={(n) => `${Math.round(n)}%`} /></span>}>
           <Sparkline data={h.mem} max={100} />
           <Bar value={snap.memory.used_percent} tone={level(snap.memory.used_percent, 80, 92)} />
           <p className="muted small">

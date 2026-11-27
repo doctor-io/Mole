@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Icon } from '../components/icons';
-import { Card, Empty, ErrorBox, PageHeader, Spinner } from '../components/ui';
+import { SkeletonRows } from '../components/motion';
+import { Card, Empty, ErrorBox, PageHeader } from '../components/ui';
 import { bytes, tildify } from '../format';
 import type { HistoryResult } from '../shared/types';
 
@@ -29,7 +30,12 @@ export function History() {
         actions={<button className="btn" onClick={load}><Icon.refresh /> Refresh</button>}
       />
       {error && <ErrorBox error={error} />}
-      {!data && !error && <div className="center-fill"><Spinner size={22} /></div>}
+      {!data && !error && (
+        <div className="grid grid-history">
+          <Card title="Sessions"><SkeletonRows rows={5} /></Card>
+          <Card title="Deletion audit"><SkeletonRows rows={7} /></Card>
+        </div>
+      )}
 
       {data && (
         <div className="grid grid-history">

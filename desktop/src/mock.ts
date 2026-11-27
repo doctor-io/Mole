@@ -172,24 +172,32 @@ const SCRIPTS: Record<TaskKind, string[]> = {
   'clean-preview': [
     'Clean Your Mac', 'Dry Run Mode, Preview only, no deletions',
     '⚠ System caches need sudo, run sudo -v && mo clean --dry-run for full preview',
-    '▸ User essentials', '  ✓ Trash · 2.30GB', '  ✓ User logs · 184.2MB',
-    '▸ User app cache', '  ✓ Spotify cache · 1.12GB', '  ✓ Slack cache · 412.0MB', '  ✓ Figma cache · 288.4MB',
-    '▸ Browsers', '  ✓ Chrome cache · 902.3MB', '  ✓ Chrome Service Worker · 344.8MB',
-    '▸ Developer tools', '  ✓ Xcode DerivedData · 8.41GB', '  ✓ npm cache · 3.02GB', '  ✓ Go build cache · 1.88GB',
+    '➤ User essentials', '  ✓ Trash · 2.30GB', '  ✓ User logs · 184.2MB',
+    '➤ App caches', '  ✓ Spotify cache · 1.12GB', '  ✓ Slack cache · 412.0MB', '  ✓ Figma cache · 288.4MB',
+    '➤ Browsers', '  ✓ Chrome cache · 902.3MB', '  ✓ Chrome Service Worker · 344.8MB',
+    '➤ Cloud & Office', '  ✓ Nothing to tidy',
+    '➤ Developer tools', '  ✓ Xcode DerivedData · 8.41GB', '  ✓ npm cache · 3.02GB', '  ✓ Go build cache · 1.88GB',
+    '➤ Apps & utilities', '  ✓ Nothing to tidy', '➤ Virtualization', '  ✓ Nothing to tidy',
+    '➤ Application Support', '  ✓ Nothing to tidy', '➤ App leftovers', '  ✓ Nothing to tidy',
+    '➤ Device backups & firmware', '  ✓ Nothing to tidy', '➤ Time Machine', '  ✓ Nothing to tidy',
+    '➤ Large files', '  ⊙ Simulator data · 11.78GB · 4 simulators', '➤ Project artifacts', '  ✓ Nothing to tidy',
     'Potential space: 18.86GB · 14 items', 'File list: ~/.config/mole/clean-list.txt',
   ],
   clean: [
     'Clean Your Mac', 'Running in non-interactive mode', '  • System-level cleanup skipped, requires sudo',
     '  • User-level cleanup will proceed automatically',
-    '▸ User essentials', '  ✓ Trash · 2.30GB', '▸ User app cache', '  ✓ Spotify cache · 1.12GB',
-    '▸ Developer tools', '  ✓ Xcode DerivedData · 8.41GB', '  ✓ npm cache · 3.02GB',
+    '➤ User essentials', '  ✓ Trash · 2.30GB', '➤ App caches', '  ✓ Spotify cache · 1.12GB',
+    '➤ Browsers', '  ✓ Chrome cache · 902.3MB', '➤ Developer tools', '  ✓ Xcode DerivedData · 8.41GB', '  ✓ npm cache · 3.02GB',
+    '➤ Large files', '➤ Project artifacts',
     'Removed: 18.86GB · 14 items', 'Free space: 300.1GB → 318.9GB',
   ],
   'optimize-preview': [
-    'Optimize Your Mac', 'Dry Run Mode', '→ Flush DNS cache', '→ Rebuild Launch Services database',
-    '→ Refresh QuickLook thumbnails', '→ Reset Dock and Finder caches', '→ Rebuild Spotlight index (skipped, needs sudo)', 'Would run 4 tasks',
+    'Optimize Your Mac', 'Dry Run Mode', '➤ Finder Cache Refresh', '  → Refresh QuickLook thumbnails', '➤ App State Cleanup',
+    '➤ Network Cache Refresh', '  → Flush DNS cache', '➤ Database Optimization', '➤ Spotlight Optimization', '  → skipped, needs sudo',
+    '➤ Launch Agents Cleanup', 'Would run 5 tasks',
   ],
-  optimize: ['Optimize Your Mac', '✓ DNS cache flushed', '✓ Launch Services rebuilt', '✓ QuickLook refreshed', '✓ Dock and Finder refreshed', 'Done, 4 tasks'],
+  optimize: ['Optimize Your Mac', '➤ Finder Cache Refresh', '  ✓ QuickLook refreshed', '➤ App State Cleanup', '  ✓ 12 old states removed',
+    '➤ Network Cache Refresh', '  ✓ DNS cache flushed', '➤ Database Optimization', '  ✓ 3 databases optimized', '➤ Launch Agents Cleanup', 'Done, 5 tasks'],
   'purge-preview': [
     'Purge project artifacts', 'Dry Run Mode', 'Scanning ~/code, ~/Projects ...',
     '  ~/code/web-app/node_modules · 812.4MB · 14 days old', '  ~/code/api/node_modules · 402.1MB · 61 days old',
@@ -216,6 +224,12 @@ export const mockApi: BurrowApi = {
   },
   history: async () => HISTORY,
   cleanPreview: async (): Promise<CleanPreview | null> => (cleanedOnce ? parseCleanPreview(PREVIEW) : null),
+  taskPlan: async (kind) =>
+    kind.startsWith('clean')
+      ? ['System', 'User essentials', 'App caches', 'Browsers', 'Cloud & Office', 'Developer tools', 'Apps & utilities', 'Virtualization', 'Application Support', 'App leftovers', 'Device backups & firmware', 'Time Machine', 'Large files', 'Project artifacts']
+      : kind.startsWith('optimize')
+        ? ['Finder Cache Refresh', 'App State Cleanup', 'Network Cache Refresh', 'Database Optimization', 'Spotlight Optimization', 'Launch Agents Cleanup']
+        : null,
   runTask: async (kind) => {
     const taskId = `m${++seq}`;
     const lines = SCRIPTS[kind];
@@ -230,7 +244,7 @@ export const mockApi: BurrowApi = {
       timers.delete(taskId);
       if (kind === 'clean-preview') cleanedOnce = true;
       exitSubs.forEach((cb) => cb({ taskId, code: 0, signal: null }));
-    }, 160);
+    }, 220);
     timers.set(taskId, t);
     return taskId;
   },
@@ -247,6 +261,13 @@ export const mockApi: BurrowApi = {
   onTaskExit: (cb) => {
     exitSubs.add(cb);
     return () => exitSubs.delete(cb);
+  },
+  appIcon: async (p) => {
+    // Letter tiles stand in for Finder icons in the browser.
+    const name = p.split('/').pop()!.replace(/\.app$/, '');
+    const hue = [...name].reduce((h, c) => h + c.charCodeAt(0) * 7, 0) % 360;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 80% 62%)"/><stop offset="1" stop-color="hsl(${hue} 70% 45%)"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#g)"/><text x="32" y="42" font-family="-apple-system,Helvetica" font-size="26" font-weight="600" fill="white" text-anchor="middle">${name[0]}</text></svg>`;
+    return `data:image/svg+xml;base64,${btoa(svg)}`;
   },
   reveal: async (p) => console.info('[mock] reveal', p),
   trash: async (p) => {

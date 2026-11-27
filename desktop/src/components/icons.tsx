@@ -53,6 +53,12 @@ export const Icon = {
   search: () => (
     <svg viewBox="0 0 24 24" {...P}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.3-4.3" /></svg>
   ),
+  shield: () => (
+    <svg viewBox="0 0 24 24" {...P}><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6z" /><path d="m9 12 2 2 4-4" /></svg>
+  ),
+  lock: () => (
+    <svg viewBox="0 0 24 24" {...P}><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+  ),
   burrow: () => (
     <svg viewBox="0 0 24 24" {...P}><path d="M2.5 17.5h19" /><path d="M5.5 17.5a6.5 6.5 0 0 1 13 0" /><path d="M9 17.5a3 3 0 0 1 6 0" /></svg>
   ),

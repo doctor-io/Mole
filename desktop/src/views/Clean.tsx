@@ -1,30 +1,47 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Icon } from '../components/icons';
-import { Card, Empty, PageHeader, TaskLog } from '../components/ui';
 import { Confirm } from '../components/Confirm';
+import { Icon } from '../components/icons';
+import { AnimatedNumber, SuccessMark } from '../components/motion';
+import { TaskProgress } from '../components/TaskProgress';
+import { Card, PageHeader } from '../components/ui';
 import { bytes, tildify } from '../format';
+import { parseHumanSize } from '../shared/cleanPreview';
 import type { CleanPreview } from '../shared/types';
-import { useTask } from '../useTask';
+import { useTaskFinished, useTaskOf, type Task } from '../tasks';
+
+const KINDS = ['clean', 'clean-preview'] as const;
 
 export function Clean() {
+  const { mine, busy, run, cancel, dismiss } = useTaskOf([...KINDS]);
   const [preview, setPreview] = useState<CleanPreview | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState(false);
-  const [showLog, setShowLog] = useState(false);
-  const task = useTask(() => void loadPreview());
+  const [result, setResult] = useState<{ freed: number; label: string } | null>(null);
 
-  async function loadPreview() {
-    setPreview(await api.cleanPreview());
-  }
+  const loadPreview = async () => setPreview(await api.cleanPreview());
   useEffect(() => {
     void loadPreview();
   }, []);
 
-  const scanning = task.running && task.kind === 'clean-preview';
-  const cleaning = task.running && task.kind === 'clean';
-  const finishedClean = task.kind === 'clean' && task.state === 'done';
-  const summary = [...task.lines].reverse().find((l) => /^(Removed|Potential space):/.test(l.line.trim()))?.line.trim();
+  useTaskFinished([...KINDS], (t: Task) => {
+    void loadPreview();
+    if (t.kind === 'clean' && t.state === 'done') {
+      const line = [...t.lines].reverse().find((l) => /^Removed:/.test(l.line.trim()))?.line.trim() ?? '';
+      const m = /Removed:\s*([\d.]+\s*[KMGT]?B)/i.exec(line);
+      setResult({ freed: m ? parseHumanSize(m[1].replace(/\s/g, '')) : 0, label: line.replace(/^Removed:\s*/, '') });
+    }
+    if (t.kind === 'clean-preview') setResult(null);
+  });
+
+  const running = mine?.state === 'running';
+  const scan = () => {
+    setResult(null);
+    void run('clean-preview');
+  };
+
+  const sorted = preview ? [...preview.sections].sort((a, b) => b.bytes - a.bytes) : [];
+  const maxSection = sorted[0]?.bytes || 1;
 
   return (
     <div className="page">
@@ -34,98 +51,103 @@ export function Clean() {
         actions={
           <>
             <button className="btn" onClick={() => api.openInTerminal(['clean', '--whitelist'])} title="Opens mo clean --whitelist in Terminal">
-              Protected paths…
+              <Icon.shield /> Protected
             </button>
-            <button className="btn" disabled={task.running} onClick={() => { setShowLog(true); void task.run('clean-preview'); }}>
-              <Icon.search /> {preview ? 'Rescan' : 'Scan'}
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={task.running || !preview || preview.totalItems === 0}
-              onClick={() => setConfirming(true)}
-            >
-              <Icon.sparkle /> Clean now
-            </button>
+            {preview && (
+              <button className="btn" disabled={busy} onClick={scan}>
+                <Icon.refresh /> Rescan
+              </button>
+            )}
           </>
         }
       />
 
-      {preview && !finishedClean && (
-        <div className="hero">
+      {mine && mine.state !== 'done' && (
+        <TaskProgress task={mine} onCancel={cancel} onDismiss={dismiss} />
+      )}
+
+      {!running && result && (
+        <section className="card done-hero">
+          <SuccessMark size={64} />
           <div>
-            <span className="muted small">Reclaimable</span>
-            <div className="hero-number">{bytes(preview.totalBytes, 2)}</div>
-            <span className="muted small">
-              {preview.totalItems.toLocaleString()} items in {preview.sections.length} categories
-              {preview.generatedAt && ` · scanned ${preview.generatedAt}`}
+            <span className="eyebrow">Cleanup complete</span>
+            <div className="hero-number">
+              {result.freed ? <AnimatedNumber value={result.freed} format={(n) => bytes(n, 2)} duration={1400} /> : 'Done'}
+              <span className="hero-unit"> freed</span>
+            </div>
+            <p className="muted">{result.label || 'Details are in History.'}</p>
+          </div>
+          <button className="btn" onClick={scan}><Icon.search /> Scan again</button>
+        </section>
+      )}
+
+      {!running && !preview && !result && (
+        <section className="scan-stage">
+          <button className="scan-orb" onClick={scan} disabled={busy} aria-label="Scan for junk">
+            <span className="scan-orb-glow" />
+            <span className="scan-orb-face">
+              <Icon.sparkle />
+              <span>Scan</span>
             </span>
+          </button>
+          <p className="muted">Runs <code>mole clean --dry-run</code>. Nothing is deleted until you choose to clean.</p>
+        </section>
+      )}
+
+      {!running && preview && !result && (
+        <section className="card reclaim-hero">
+          <div className="reclaim-total">
+            <span className="eyebrow">Ready to reclaim</span>
+            <div className="hero-number">
+              <AnimatedNumber value={preview.totalBytes} format={(n) => bytes(n, 2)} duration={1200} />
+            </div>
+            <span className="muted small">
+              {preview.totalItems.toLocaleString()} items · {preview.sections.length} categories
+              {preview.generatedAt && ` · scanned ${preview.generatedAt.slice(11, 16)}`}
+            </span>
+            <button className="btn btn-primary btn-large" disabled={busy || preview.totalItems === 0} onClick={() => setConfirming(true)}>
+              <Icon.sparkle /> Clean now
+            </button>
           </div>
-          <div className="hero-bars">
-            {preview.sections
-              .filter((s) => s.bytes > 0)
-              .sort((a, b) => b.bytes - a.bytes)
-              .slice(0, 5)
-              .map((s) => (
-                <div key={s.name} className="hero-bar" title={`${s.name}: ${bytes(s.bytes)}`}>
-                  <span className="small truncate">{s.name}</span>
-                  <div className="bar bar-thin"><div className="bar-fill tone-accent" style={{ width: `${(s.bytes / preview.totalBytes) * 100}%` }} /></div>
-                  <span className="small muted num">{bytes(s.bytes)}</span>
+          <div className="reclaim-bars">
+            {sorted.filter((s) => s.bytes > 0).slice(0, 6).map((s, i) => (
+              <div key={s.name} className="reclaim-bar" style={{ ['--i' as string]: i }}>
+                <div className="row between small">
+                  <span className="truncate">{s.name}</span>
+                  <span className="tabular muted">{bytes(s.bytes)}</span>
                 </div>
-              ))}
+                <div className="bar bar-thin"><div className="bar-fill tone-accent" style={{ width: `${Math.max(2, (s.bytes / maxSection) * 100)}%` }} /></div>
+              </div>
+            ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {finishedClean && (
-        <div className="hero hero-done">
-          <div>
-            <span className="muted small">Done</span>
-            <div className="hero-number">{summary ?? 'Cleanup finished'}</div>
-            <span className="muted small">Details are in History. Rescan to see what is left.</span>
-          </div>
-        </div>
-      )}
-
-      {(showLog || task.running) && (
-        <TaskLog
-          lines={task.lines}
-          state={task.state}
-          title={task.kind === 'clean' ? 'mo clean' : 'mo clean --dry-run'}
-          onCancel={task.cancel}
-        />
-      )}
-
-      {!preview && !scanning && (
-        <Empty icon={<Icon.sparkle />} title="Nothing scanned yet">
-          Scan runs <code>mo clean --dry-run</code>. Nothing is deleted until you press Clean now.
-        </Empty>
-      )}
-
-      {preview && !cleaning && (
-        <Card title="What will be removed" extra={<span className="muted small">Reveal any row in Finder before you clean</span>}>
+      {!running && preview && !result && (
+        <Card title="What will be removed" extra={<span className="muted small">Open a category to review, reveal anything in Finder</span>}>
           <div className="sections">
-            {preview.sections.map((s) => {
+            {sorted.map((s) => {
               const isOpen = open[s.name] ?? false;
               return (
-                <div key={s.name} className="section">
+                <div key={s.name} className={`section ${isOpen ? 'section-open' : ''}`}>
                   <button className="section-head" onClick={() => setOpen((o) => ({ ...o, [s.name]: !isOpen }))} aria-expanded={isOpen}>
                     <span className={`chev ${isOpen ? 'chev-open' : ''}`}><Icon.chevron /></span>
                     <span className="grow">{s.name}</span>
-                    <span className="muted small">{s.fileCount.toLocaleString()} {s.fileCount === 1 ? "item" : "items"}</span>
-                    <span className="num section-size">{bytes(s.bytes)}</span>
+                    <span className="muted small">{s.fileCount.toLocaleString()} {s.fileCount === 1 ? 'item' : 'items'}</span>
+                    <span className="tabular section-size">{bytes(s.bytes)}</span>
                   </button>
-                  {isOpen && (
+                  <div className="collapse">
                     <ul className="section-items">
                       {s.items.map((it) => (
                         <li key={it.path} className={it.countedUnder ? 'nested' : undefined}>
                           <span className="truncate grow" title={it.path}>{tildify(it.path)}</span>
                           {it.note && <span className="muted small">{it.note}</span>}
-                          <span className="num muted small">{it.sizeLabel ?? 'size unknown'}</span>
+                          <span className="tabular muted small">{it.sizeLabel ?? 'size unknown'}</span>
                           <button className="icon-btn" title="Reveal in Finder" onClick={() => api.reveal(it.path)}><Icon.eye /></button>
                         </li>
                       ))}
                     </ul>
-                  )}
+                  </div>
                 </div>
               );
             })}
@@ -133,30 +155,28 @@ export function Clean() {
         </Card>
       )}
 
-      <Card className="note-card">
-        <p className="small muted">
-          Burrow runs Mole without a terminal, so it cleans <strong>user-level</strong> items and skips system caches that need an admin
-          password. For a full clean including system caches, run it in Terminal where Mole can ask for your password.
+      <div className="note-row">
+        <Icon.lock />
+        <p className="small muted grow">
+          Burrow cleans <strong>user-level</strong> items. System caches need your admin password, so a full clean runs in Terminal.
         </p>
-        <button className="btn btn-small" onClick={() => api.openInTerminal(['clean'])}>
-          <Icon.terminal /> Full clean in Terminal
-        </button>
-      </Card>
+        <button className="btn btn-small" onClick={() => api.openInTerminal(['clean'])}><Icon.terminal /> Full clean</button>
+      </div>
 
       {confirming && preview && (
         <Confirm
+          icon={<Icon.sparkle />}
           title={`Clean ${bytes(preview.totalBytes, 2)}?`}
           confirmLabel="Clean now"
           danger
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
-            setShowLog(true);
-            void task.run('clean');
+            setResult(null);
+            void run('clean');
           }}
         >
-          Mole rescans and removes the items in the preview. Most are caches that apps rebuild. Your Trash is emptied unless you protected
-          it under Protected paths.
+          Mole rescans and removes the items in this preview. Most are caches that apps rebuild. Your Trash is emptied unless you marked it Protected.
         </Confirm>
       )}
     </div>

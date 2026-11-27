@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- macOS icon grid: 824px squircle centred on a 1024 canvas -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB36B"/>
+      <stop offset="0.55" stop-color="#E9733A"/>
+      <stop offset="1" stop-color="#B9461F"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.08" r="0.75">
+      <stop offset="0" stop-color="#FFF4E0" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FFF4E0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5A2412"/>
+      <stop offset="1" stop-color="#3A160A"/>
+    </linearGradient>
+    <linearGradient id="glassA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD9B0" stop-opacity="1"/>
+      <stop offset="1" stop-color="#F08A4B" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="tunnel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A0E05"/>
+      <stop offset="1" stop-color="#140501"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.35"/>
+    </linearGradient>
+    <clipPath id="squircle">
+      <path d="M512 100c219 0 300 0 356 56s56 137 56 356-0 300-56 356-137 56-356 56-300 0-356-56-56-137-56-356 0-300 56-356 137-56 356-56z"/>
+    </clipPath>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#shadow)">
+    <g clip-path="url(#squircle)">
+      <rect width="1024" height="1024" fill="url(#bg)"/>
+      <rect width="1024" height="1024" fill="url(#glow)"/>
+
+      <!-- earth mound -->
+      <path d="M60 720 C 240 600, 420 560, 512 560 C 604 560, 784 600, 964 720 L 964 980 L 60 980 Z" fill="url(#ground)"/>
+      <path d="M60 720 C 240 600, 420 560, 512 560 C 604 560, 784 600, 964 720" fill="none" stroke="#FFC08A" stroke-opacity="0.45" stroke-width="6"/>
+
+      <!-- burrow: glass arches stepping into the tunnel -->
+      <path d="M262 760 A 250 250 0 0 1 762 760 Z" fill="url(#glassA)" opacity="0.35"/>
+      <path d="M322 760 A 190 190 0 0 1 702 760 Z" fill="url(#glassA)" opacity="0.75"/>
+      <path d="M382 760 A 130 130 0 0 1 642 760 Z" fill="url(#tunnel)"/>
+      <path d="M382 760 A 130 130 0 0 1 642 760" fill="none" stroke="url(#rim)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M322 760 A 190 190 0 0 1 702 760" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round"/>
+
+      <!-- sparkle: the clean -->
+      <g transform="translate(712 300)">
+        <path d="M0 -118 C 14 -40, 40 -14, 118 0 C 40 14, 14 40, 0 118 C -14 40, -40 14, -118 0 C -40 -14, -14 -40, 0 -118 Z" fill="#FFFFFF" filter="url(#soft)" opacity="0.6"/>
+        <path d="M0 -112 C 13 -38, 38 -13, 112 0 C 38 13, 13 38, 0 112 C -13 38, -38 13, -112 0 C -38 -13, -13 -38, 0 -112 Z" fill="#FFFDF8"/>
+      </g>
+      <g transform="translate(560 220)">
+        <path d="M0 -44 C 5 -15, 15 -5, 44 0 C 15 5, 5 15, 0 44 C -5 15, -15 5, -44 0 C -15 -5, -5 -15, 0 -44 Z" fill="#FFFDF8" opacity="0.9"/>
+      </g>
+
+      <!-- top specular edge (Liquid Glass rim) -->
+      <path d="M512 100c219 0 300 0 356 56s56 137 56 356-0 300-56 356-137 56-356 56-300 0-356-56-56-137-56-356 0-300 56-356 137-56 356-56z" fill="none" stroke="url(#rim)" stroke-width="8"/>
+    </g>
+  </g>
+</svg>

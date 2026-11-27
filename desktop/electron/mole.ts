@@ -1,5 +1,5 @@
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
-import { existsSync, promises as fs } from 'node:fs';
+import { existsSync, promises as fs, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { MoleInfo, TaskKind } from '../src/shared/types';
@@ -161,4 +161,56 @@ export function openInTerminal(bin: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile('/usr/bin/osascript', ['-e', script], (err) => (err ? reject(err) : resolve()));
   });
+}
+
+// Section order printed by `mo clean` (bin/clean.sh perform_cleanup). "System"
+// appears only when a sudo session is cached; progress skips missing steps.
+const CLEAN_PLAN = [
+  'System',
+  'User essentials',
+  'App caches',
+  'Browsers',
+  'Cloud & Office',
+  'Developer tools',
+  'Apps & utilities',
+  'Virtualization',
+  'Application Support',
+  'App leftovers',
+  'Device backups & firmware',
+  'Time Machine',
+  'Large files',
+  'Project artifacts',
+];
+
+/** Finds the lib/ folder that belongs to a mole/mo executable. */
+function libDirFor(bin: string): string | null {
+  let real = bin;
+  try {
+    real = realpathSync(bin);
+  } catch {
+    /* keep bin */
+  }
+  const dir = path.dirname(real);
+  for (const c of [path.join(dir, 'lib'), path.join(dir, '../lib'), path.join(dir, '../libexec/lib'), path.join(dir, '../libexec/mole/lib')]) {
+    if (existsSync(path.join(c, 'core'))) return c;
+  }
+  return null;
+}
+
+/** Step names a task announces with "➤ <name>", in order, when known. */
+export async function taskPlan(bin: string, kind: TaskKind): Promise<string[] | null> {
+  if (kind === 'clean' || kind === 'clean-preview') return CLEAN_PLAN;
+  if (kind === 'optimize' || kind === 'optimize-preview') {
+    const lib = libDirFor(bin);
+    if (!lib) return null;
+    try {
+      const catalog = await fs.readFile(path.join(lib, 'optimize/catalog.sh'), 'utf8');
+      // _optimize_catalog_register <action> <handler> \\n    "<Health Name>" ...
+      const names = [...catalog.matchAll(/^_optimize_catalog_register\s+\S+\s+\S+\s*\\?\s*"([^"]+)"/gm)].map((m) => m[1]);
+      return names.length ? names : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }

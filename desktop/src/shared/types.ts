@@ -211,10 +211,14 @@ export interface BurrowApi {
   apps(): Promise<AppEntry[]>;
   history(limit?: number): Promise<HistoryResult>;
   cleanPreview(): Promise<CleanPreview | null>;
+  /** Step names the task announces, in order, when Mole's source tells us. */
+  taskPlan(kind: TaskKind): Promise<string[] | null>;
   runTask(kind: TaskKind): Promise<string>;
   cancelTask(taskId: string): Promise<void>;
   onTaskLine(cb: (l: TaskLine) => void): () => void;
   onTaskExit(cb: (e: TaskExit) => void): () => void;
+  /** PNG data URL of the Finder icon for a file or app bundle. */
+  appIcon(path: string): Promise<string | null>;
   reveal(path: string): Promise<void>;
   trash(path: string): Promise<void>;
   openInTerminal(args: string[]): Promise<void>;

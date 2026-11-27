@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { Icon } from '../components/icons';
-import { Card, ErrorBox, PageHeader, Spinner } from '../components/ui';
+import { SkeletonRows, useElapsed } from '../components/motion';
+import { Card, ErrorBox, PageHeader } from '../components/ui';
+import { formatElapsed } from '../progress';
 import { bytes, tildify } from '../format';
 import type { AnalyzeResult } from '../shared/types';
 
@@ -12,6 +14,7 @@ export function Disk() {
   const [stack, setStack] = useState<Loc[]>([null]);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadStart, setLoadStart] = useState(Date.now());
   const [error, setError] = useState<string | null>(null);
   const cache = useRef(new Map<string, AnalyzeResult>());
   const current = stack[stack.length - 1];
@@ -23,6 +26,7 @@ export function Disk() {
       return;
     }
     setLoading(true);
+    setLoadStart(Date.now());
     setError(null);
     try {
       const r = await api.analyze(loc ?? undefined);
@@ -91,12 +95,8 @@ export function Disk() {
 
       <div className="grid grid-disk">
         <Card className="disk-list">
-          {loading && (
-            <div className="center-fill">
-              <Spinner size={22} />
-              <p className="muted small">Scanning{current ? ` ${tildify(current)}` : ''}… big folders can take a minute.</p>
-            </div>
-          )}
+          {loading && <ScanBanner since={loadStart} label={current ? tildify(current) : 'your home folder'} />}
+          {loading && <SkeletonRows rows={8} avatar />}
           {!loading && (
             <ul className="entries">
               {entries.map((e) => (
@@ -128,7 +128,8 @@ export function Disk() {
 
         <Card title="Largest files">
           <ul className="large-files">
-            {(result?.large_files ?? []).map((f) => (
+            {loading && <SkeletonRows rows={3} />}
+            {!loading && (result?.large_files ?? []).map((f) => (
               <li key={f.path}>
                 <span className="truncate grow" title={f.path}>{f.name}<br /><span className="muted small">{tildify(f.path)}</span></span>
                 <span className="num small">{bytes(f.size)}</span>
@@ -139,6 +140,20 @@ export function Disk() {
           </ul>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function ScanBanner({ since, label }: { since: number; label: string }) {
+  const elapsed = useElapsed(since, null);
+  return (
+    <div className="scan-banner">
+      <div className="row between small">
+        <span>Measuring <strong>{label}</strong></span>
+        <span className="tabular muted">{formatElapsed(elapsed)}</span>
+      </div>
+      <div className="progress-track indeterminate thin"><div className="progress-fill" /></div>
+      {elapsed > 8000 && <p className="muted small swap-in">Large folders take a while the first time. Mole caches the result for next time.</p>}
     </div>
   );
 }

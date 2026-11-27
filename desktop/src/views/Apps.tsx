@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { Icon } from '../components/icons';
-import { Card, ErrorBox, PageHeader, Spinner } from '../components/ui';
+import { AppIcon } from '../components/AppIcon';
+import { SkeletonRows } from '../components/motion';
+import { Card, ErrorBox, PageHeader } from '../components/ui';
 import { parseHumanSize } from '../shared/cleanPreview';
 import type { AppEntry } from '../shared/types';
 
@@ -55,7 +57,7 @@ export function Apps() {
     <div className="page">
       <PageHeader
         title="Apps"
-        subtitle="Uninstall apps together with their caches, preferences and launch agents"
+        subtitle={apps && apps.length ? `${apps.length} apps installed · remove any app with its caches, preferences and launch agents` : 'Remove apps with their caches, preferences and launch agents'}
         actions={
           <button className="btn" onClick={load} disabled={!apps}>
             <Icon.refresh /> Refresh
@@ -77,10 +79,7 @@ export function Apps() {
 
       <Card className="apps-card">
         {!apps ? (
-          <div className="center-fill">
-            <Spinner size={22} />
-            <p className="muted small">Reading installed apps…</p>
-          </div>
+          <SkeletonRows rows={9} avatar />
         ) : (
           <table className="table table-apps">
             <thead>
@@ -97,8 +96,13 @@ export function Apps() {
                 <tr key={a.path} className={selected.has(a.path) ? 'selected' : undefined} onClick={() => toggle(a.path)}>
                   <td><input type="checkbox" checked={selected.has(a.path)} onChange={() => toggle(a.path)} onClick={(e) => e.stopPropagation()} aria-label={`Select ${a.name}`} /></td>
                   <td>
-                    <div className="truncate"><strong>{a.name}</strong></div>
-                    <div className="muted small truncate">{a.bundle_id}</div>
+                    <div className="row gap-12">
+                      <AppIcon path={a.path} />
+                      <div className="grow">
+                        <div className="truncate"><strong>{a.name}</strong></div>
+                        <div className="muted small truncate">{a.bundle_id}</div>
+                      </div>
+                    </div>
                   </td>
                   <td><span className={`tag ${a.source === 'Homebrew' ? 'tag-brew' : ''}`}>{a.source}</span></td>
                   <td className="num">{a.size || '—'}</td>
@@ -116,7 +120,7 @@ export function Apps() {
       </Card>
 
       {chosen.length > 0 && (
-        <div className="action-bar">
+        <div className="action-bar" key="bar">
           <span>
             <strong>{chosen.length}</strong> selected · <span className="muted">{chosen.map((a) => a.name).join(', ')}</span>
           </span>

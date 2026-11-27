@@ -19,6 +19,15 @@ reuse the Mole name or logo. For personal use only.
 | Maintenance | `mole optimize [--dry-run]`, `mole purge --dry-run`, `mole installer --dry-run` | Optimize runs in-app; purge/installer removal opens in Terminal to pick items |
 | History | `mole history --json` | Sessions and the deletion audit log |
 
+### Design
+
+- Floating glass sidebar and translucent window (vibrancy), capsule controls, concentric corner radii, light and dark mode.
+- Spring animations: page transitions, a sliding selection pill, count-up numbers, staggered cards, animated expand/collapse, sheet-style confirmations. Respects Reduce Motion.
+- Real progress, not spinners: Mole prints `➤ <step>` for every clean section and optimize task. Burrow knows the planned order (clean's sections, optimize's list from `lib/optimize/catalog.sh`), so it shows "Step 4 of 14 · Browsers" with step chips, elapsed time and the latest output line.
+- One Mole command at a time, app-wide. A floating activity capsule follows a running task to other screens and shows the result when it ends.
+- Skeleton loading states, real Finder icons in Apps, a custom app icon (`build/icon.svg`, rendered to `build/icon.png`).
+- Shortcuts: ⌘1–⌘6 switch screens, ⌘, opens Settings.
+
 ### Why some actions open Terminal
 
 Burrow runs Mole without a terminal attached. In that mode Mole:

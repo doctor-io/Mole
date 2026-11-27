@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { Icon, type IconName } from '../components/icons';
-import { Card, PageHeader, TaskLog } from '../components/ui';
+import { PageHeader } from '../components/ui';
 import { Confirm } from '../components/Confirm';
+import { TaskProgress } from '../components/TaskProgress';
 import type { TaskKind } from '../shared/types';
-import { useTask } from '../useTask';
+import { useTaskOf } from '../tasks';
 
 interface Tool {
   id: string;
@@ -45,15 +46,12 @@ const TOOLS: Tool[] = [
   },
 ];
 
-export function Maintenance() {
-  const task = useTask();
-  const [active, setActive] = useState<Tool | null>(null);
-  const [confirm, setConfirm] = useState<Tool | null>(null);
+const KINDS: TaskKind[] = ['optimize', 'optimize-preview', 'purge-preview', 'installer-preview'];
 
-  const runPreview = (t: Tool) => {
-    setActive(t);
-    void task.run(t.preview);
-  };
+export function Maintenance() {
+  const { mine, busy, run, cancel, dismiss } = useTaskOf(KINDS);
+  const [confirm, setConfirm] = useState<Tool | null>(null);
+  const activeId = mine ? TOOLS.find((t) => t.preview === mine.kind || t.run === mine.kind)?.id : null;
 
   return (
     <div className="page">
@@ -62,18 +60,18 @@ export function Maintenance() {
       <div className="grid grid-tools">
         {TOOLS.map((t) => {
           const I = Icon[t.icon];
-          const busy = task.running && active?.id === t.id;
+          const here = mine?.state === 'running' && activeId === t.id;
           return (
-            <Card key={t.id} className={`tool ${active?.id === t.id ? 'tool-active' : ''}`}>
+            <section key={t.id} className={`card tool ${activeId === t.id ? 'tool-active' : ''}`}>
               <div className="tool-icon"><I /></div>
               <h2>{t.title}</h2>
               <p className="muted small grow">{t.body}</p>
               <div className="row gap-8 wrap">
-                <button className="btn" disabled={task.running} onClick={() => runPreview(t)}>
-                  <Icon.eye /> {busy && task.kind === t.preview ? 'Previewing…' : 'Preview'}
+                <button className="btn" disabled={busy} onClick={() => run(t.preview)}>
+                  <Icon.eye /> {here && mine?.kind === t.preview ? 'Previewing…' : 'Preview'}
                 </button>
                 {t.run ? (
-                  <button className="btn btn-primary" disabled={task.running} onClick={() => setConfirm(t)}>
+                  <button className="btn btn-primary" disabled={busy} onClick={() => setConfirm(t)}>
                     Run
                   </button>
                 ) : (
@@ -82,31 +80,30 @@ export function Maintenance() {
                   </button>
                 )}
               </div>
-            </Card>
+            </section>
           );
         })}
       </div>
 
-      {active && (
-        <TaskLog lines={task.lines} state={task.state} title={`mo ${task.kind?.replace('-preview', ' --dry-run') ?? ''}`} onCancel={task.cancel} />
-      )}
+      {mine && <TaskProgress task={mine} onCancel={cancel} onDismiss={dismiss} />}
 
-      <Card className="note-card">
-        <p className="small muted">
-          Steps that need an admin password are skipped here. Run <code>mo optimize</code> in Terminal to include them.
+      <div className="note-row">
+        <Icon.lock />
+        <p className="small muted grow">
+          Steps that need an admin password are skipped here. Run <code>mole optimize</code> in Terminal to include them.
         </p>
         <button className="btn btn-small" onClick={() => api.openInTerminal(['optimize'])}><Icon.terminal /> Optimize in Terminal</button>
-      </Card>
+      </div>
 
       {confirm && (
         <Confirm
           title={`Run ${confirm.title.toLowerCase()}?`}
           confirmLabel="Run"
           onCancel={() => setConfirm(null)}
+          icon={<Icon.bolt />}
           onConfirm={() => {
-            setActive(confirm);
             setConfirm(null);
-            void task.run(confirm.run!);
+            void run(confirm.run!);
           }}
         >
           This refreshes system caches and services. Nothing personal is removed. Some apps may relaunch their Dock or Finder windows.

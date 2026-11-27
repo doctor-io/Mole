@@ -1,11 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron';
 import type { ChildProcess } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseCleanPreview } from '../src/shared/cleanPreview';
 import type { AnalyzeResult, AppEntry, HistoryResult, Settings, StatusSnapshot, TaskKind } from '../src/shared/types';
-import { describeMo, openInTerminal, readCleanList, resolveMo, runJson, startTask } from './mole';
+import { describeMo, openInTerminal, readCleanList, resolveMo, runJson, startTask, taskPlan } from './mole';
 
 const DEFAULT_SETTINGS: Settings = { moPath: null, statusIntervalSec: 3 };
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -37,9 +37,11 @@ function createWindow() {
     minHeight: 600,
     title: 'Burrow',
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 18 },
-    vibrancy: 'sidebar',
+    // Sits inside the floating glass sidebar, like system apps on macOS 26+.
+    trafficLightPosition: { x: 24, y: 24 },
+    vibrancy: 'under-window',
     visualEffectState: 'followWindow',
+    roundedCorners: true,
     backgroundColor: '#00000000',
     show: false,
     webPreferences: {
@@ -88,6 +90,7 @@ function registerIpc() {
     return text ? parseCleanPreview(text) : null;
   });
 
+  ipcMain.handle('task:plan', (_e, kind: TaskKind) => taskPlan(moPath(), kind));
   ipcMain.handle('task:run', (e, kind: TaskKind) => {
     const taskId = `t${++taskSeq}`;
     const sender = e.sender;
@@ -106,6 +109,15 @@ function registerIpc() {
     tasks.get(taskId)?.kill('SIGINT');
   });
 
+  // Real Finder icons for the Apps list; null when macOS has none to give.
+  ipcMain.handle('app:icon', async (_e, p: string) => {
+    try {
+      const img = await app.getFileIcon(p, { size: 'normal' });
+      return img.isEmpty() ? null : img.toDataURL();
+    } catch {
+      return null;
+    }
+  });
   ipcMain.handle('shell:reveal', (_e, p: string) => shell.showItemInFolder(p));
   ipcMain.handle('shell:trash', async (_e, p: string) => {
     const home = os.homedir();
@@ -131,6 +143,11 @@ function registerIpc() {
 }
 
 app.whenReady().then(async () => {
+  // The packaged app gets its icon from the bundle; dev mode needs it set.
+  if (!app.isPackaged && process.platform === 'darwin') {
+    const icon = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png'));
+    if (!icon.isEmpty()) app.dock?.setIcon(icon);
+  }
   await loadSettings();
   registerIpc();
   createWindow();
