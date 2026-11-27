@@ -209,7 +209,8 @@ export interface BurrowApi {
   getSettings(): Promise<Settings>;
   setSettings(s: Partial<Settings>): Promise<Settings>;
   status(): Promise<StatusSnapshot>;
-  analyze(path?: string): Promise<AnalyzeResult>;
+  /** refresh: measure again instead of reusing Mole's saved sizes (mo analyze --refresh). */
+  analyze(path?: string, refresh?: boolean): Promise<AnalyzeResult>;
   apps(): Promise<AppEntry[]>;
   history(limit?: number): Promise<HistoryResult>;
   cleanPreview(): Promise<CleanPreview | null>;

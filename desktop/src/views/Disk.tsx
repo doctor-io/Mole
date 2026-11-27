@@ -71,7 +71,8 @@ export function Disk() {
     setLoadStart(Date.now());
     setError(null);
     try {
-      const r = await api.analyze(loc ?? undefined);
+      // A forced load is the Rescan button: ask Mole to measure again.
+      const r = await api.analyze(loc ?? undefined, force);
       cache.current.set(key, r);
       if (generation.current !== myGen) return;
       setResult(r);

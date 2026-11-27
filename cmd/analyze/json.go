@@ -39,8 +39,8 @@ type jsonFileEntry struct {
 	Size int64  `json:"size"`
 }
 
-func runJSONMode(path string, isOverview bool) {
-	result := performScanForJSON(path, isOverview)
+func runJSONMode(path string, isOverview, refresh bool) {
+	result := performScanForJSON(path, isOverview, refresh)
 
 	encoder := json.NewEncoder(os.Stdout)
 	encoder.SetIndent("", "  ")
@@ -50,19 +50,29 @@ func runJSONMode(path string, isOverview bool) {
 	}
 }
 
-func performScanForJSON(path string, isOverview bool) jsonOutput {
+// performScanForJSON runs one --json scan. refresh drops the saved sizes the
+// scan would otherwise reuse, the same entries the TUI's R key invalidates, so
+// a caller asking for a rescan gets a new measurement instead of the
+// overview snapshot (kept up to overviewCacheTTL) or the folder cache.
+func performScanForJSON(path string, isOverview, refresh bool) jsonOutput {
 	if isOverview {
-		return performOverviewScanForJSON(path)
+		return performOverviewScanForJSON(path, refresh)
 	}
-	return performDirectoryScanForJSON(path)
+	return performDirectoryScanForJSON(path, refresh)
 }
 
-func performDirectoryScanForJSON(path string) jsonOutput {
+func performDirectoryScanForJSON(path string, refresh bool) jsonOutput {
 	var filesScanned, dirsScanned, bytesScanned int64
 	currentPath := &atomic.Value{}
 	currentPath.Store("")
 
-	result, err := scanPathConcurrentAllEntries(context.Background(), path, &filesScanned, &dirsScanned, &bytesScanned, currentPath)
+	ctx := context.Background()
+	policy := scanCacheReuse
+	if refresh {
+		invalidateCacheTree(path)
+		policy = scanCacheBypass
+	}
+	result, err := scanPathConcurrentWithLimiter(ctx, path, &filesScanned, &dirsScanned, &bytesScanned, currentPath, true, 0, nil, policy, newScanPublication(ctx, nil))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to scan directory: %v\n", err)
 		os.Exit(1)
@@ -79,10 +89,27 @@ func performDirectoryScanForJSON(path string) jsonOutput {
 	}
 }
 
-func performOverviewScanForJSON(path string) jsonOutput {
+func performOverviewScanForJSON(path string, refresh bool) jsonOutput {
 	insightEntries := createInsightEntries()
 	overviewEntries := createOverviewEntriesWithInsights(insightEntries)
+	if refresh {
+		forgetOverviewMeasurements(overviewEntries)
+	}
 	return performOverviewScanForJSONWithEntries(path, insightEntries, overviewEntries)
+}
+
+// forgetOverviewMeasurements drops the stored size of every overview row, as
+// the TUI's R key does in overview mode, with one snapshot save for all rows.
+func forgetOverviewMeasurements(entries []dirEntry) {
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Path == "" {
+			continue
+		}
+		removeCacheEntry(entry.Path)
+		paths = append(paths, entry.Path)
+	}
+	removeOverviewSnapshots(paths...)
 }
 
 func performOverviewScanForJSONWithEntries(path string, insightEntries, overviewEntries []dirEntry) jsonOutput {

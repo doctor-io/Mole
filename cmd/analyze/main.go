@@ -19,7 +19,8 @@ import (
 )
 
 var (
-	jsonMode = flag.Bool("json", false, "output analysis as JSON instead of TUI")
+	jsonMode    = flag.Bool("json", false, "output analysis as JSON instead of TUI")
+	refreshMode = flag.Bool("refresh", false, "with --json, measure again instead of reusing saved sizes")
 )
 
 // usageText is the help every other Mole subcommand prints by hand. The Go flag
@@ -31,6 +32,7 @@ Explore disk usage. Without PATH, scans a machine-wide overview.
 
 Options:
   --json          Output the analysis as JSON instead of the interactive TUI
+  --refresh       With --json, measure again instead of reusing saved sizes
   -h, --help      Show this help message
 
 Examples:
@@ -76,7 +78,7 @@ func main() {
 
 	go pruneAnalyzerCache()
 	if *jsonMode {
-		runJSONMode(abs, isOverview)
+		runJSONMode(abs, isOverview, *refreshMode)
 	} else {
 		runTUIMode(abs, isOverview)
 	}

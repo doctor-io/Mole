@@ -14,10 +14,10 @@ import (
 // otherwise inherit the previous run's error handling.
 func resetFlags(t *testing.T) {
 	t.Helper()
-	saved := *jsonMode
+	saved, savedRefresh := *jsonMode, *refreshMode
 	t.Cleanup(func() {
 		flag.CommandLine.Init("mo analyze", flag.ExitOnError)
-		*jsonMode = saved
+		*jsonMode, *refreshMode = saved, savedRefresh
 	})
 }
 
@@ -103,5 +103,19 @@ func TestParseArgsAcceptsKnownFlagsAndPath(t *testing.T) {
 	}
 	if stdout.Len() != 0 || stderr.Len() != 0 {
 		t.Errorf("a valid invocation printed stdout=%q stderr=%q, want both empty", stdout.String(), stderr.String())
+	}
+}
+
+func TestParseArgsAcceptsRefresh(t *testing.T) {
+	resetFlags(t)
+	var stdout, stderr bytes.Buffer
+
+	code, keepGoing := parseArgs([]string{"--json", "--refresh"}, &stdout, &stderr)
+
+	if !keepGoing || code != 0 {
+		t.Fatalf("parseArgs = (%d, %v), want (0, true)", code, keepGoing)
+	}
+	if !*jsonMode || !*refreshMode {
+		t.Errorf("jsonMode=%v refreshMode=%v, want both true", *jsonMode, *refreshMode)
 	}
 }

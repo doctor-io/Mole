@@ -85,10 +85,19 @@ function registerIpc() {
   });
 
   ipcMain.handle('status', () => runJson<StatusSnapshot>(moPath(), ['status', '--json'], 30_000));
-  ipcMain.handle('analyze', (_e, target?: string) => {
+  ipcMain.handle('analyze', async (_e, target?: string, refresh?: boolean) => {
     const args = ['analyze', '--json'];
+    if (refresh) args.push('--refresh');
     if (target) args.push(target);
-    return runJson<AnalyzeResult>(moPath(), args, 10 * 60_000);
+    try {
+      return await runJson<AnalyzeResult>(moPath(), args, 10 * 60_000);
+    } catch (err) {
+      // An installed mo older than this fork has no --refresh; scan without it.
+      if (refresh && /refresh/.test(String((err as Error).message))) {
+        return runJson<AnalyzeResult>(moPath(), args.filter((a) => a !== '--refresh'), 10 * 60_000);
+      }
+      throw err;
+    }
   });
   // `uninstall --list` prints JSON whenever stdout is not a terminal.
   ipcMain.handle('apps', () => runJson<AppEntry[]>(moPath(), ['uninstall', '--list'], 5 * 60_000));

@@ -312,7 +312,7 @@ func TestPerformScanForJSONCountsTopLevelFiles(t *testing.T) {
 		t.Fatalf("write nested file: %v", err)
 	}
 
-	result := performScanForJSON(root, false)
+	result := performScanForJSON(root, false, false)
 
 	if result.TotalFiles != 2 {
 		t.Fatalf("expected 2 files in JSON output, got %d", result.TotalFiles)
@@ -3802,7 +3802,7 @@ func TestPartialScanCoverageSurvivesEntryLimit(t *testing.T) {
 			t.Fatal("unknown entry displaced a larger measured entry")
 		}
 	}
-	document := performDirectoryScanForJSON(root)
+	document := performDirectoryScanForJSON(root, false)
 	if document.ScanStatus != scanPartial || document.TotalSize != msg.result.TotalSize || len(document.Entries) != maxEntries+1 {
 		t.Fatalf("JSON lost complete listing or aggregate coverage: %+v", document)
 	}
@@ -3993,7 +3993,7 @@ func TestAnalyzeJSONReportsPartialCoverageAndUnavailableSizes(t *testing.T) {
 			if overview {
 				result = performOverviewScanForJSONWithEntries(root, nil, []dirEntry{{Name: "locked", Path: locked, IsDir: true, Size: -1}, {Name: "root", Path: root, IsDir: true, Size: -1}})
 			} else {
-				result = performDirectoryScanForJSON(root)
+				result = performDirectoryScanForJSON(root, false)
 			}
 			data, err := json.Marshal(result)
 			if err != nil {

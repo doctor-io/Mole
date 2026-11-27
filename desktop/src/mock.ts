@@ -220,8 +220,8 @@ export const mockApi: BurrowApi = {
   getSettings: async () => settings,
   setSettings: async (s) => (settings = { ...settings, ...s }),
   status: async () => status(),
-  analyze: async (p) => {
-    await new Promise((r) => setTimeout(r, p?.includes('orbstack') ? 2500 : 700));
+  analyze: async (p, refresh) => {
+    await new Promise((r) => setTimeout(r, p?.includes('orbstack') ? 2500 : refresh ? 2200 : 700));
     return analyze(p);
   },
   apps: async () => {

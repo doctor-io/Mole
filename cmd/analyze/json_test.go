@@ -26,7 +26,7 @@ func TestPerformScanForJSONIncludesAllEntriesAndLargeFiles(t *testing.T) {
 		t.Fatalf("write huge file: %v", err)
 	}
 
-	result := performScanForJSON(root, false)
+	result := performScanForJSON(root, false, false)
 
 	if result.Overview {
 		t.Fatalf("expected non-overview JSON result")
@@ -122,5 +122,33 @@ func TestPerformOverviewScanForJSONSchemaWithInjectedEntries(t *testing.T) {
 	}
 	if result.TotalSize <= 0 {
 		t.Fatalf("expected measured overview size, got %d", result.TotalSize)
+	}
+}
+
+// A stored overview size is reused by --json until --refresh drops it.
+func TestJSONOverviewRefreshIgnoresStoredSize(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	resetOverviewSnapshotForTest()
+	t.Cleanup(resetOverviewSnapshotForTest)
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "payload"), []byte("overview"), 0o644); err != nil {
+		t.Fatalf("write payload: %v", err)
+	}
+	const stale = int64(999) << 30
+	if err := storeOverviewMeasurement(root, stale, false); err != nil {
+		t.Fatalf("store stale snapshot: %v", err)
+	}
+	entries := []dirEntry{{Name: "Fixture", Path: root, IsDir: true, Size: -1}}
+
+	if got := performOverviewScanForJSONWithEntries("/", nil, entries).TotalSize; got != stale {
+		t.Fatalf("without refresh total = %d, want the stored %d", got, stale)
+	}
+
+	forgetOverviewMeasurements(entries)
+	got := performOverviewScanForJSONWithEntries("/", nil, entries).TotalSize
+	if got <= 0 || got == stale {
+		t.Fatalf("after refresh total = %d, want a new measurement", got)
 	}
 }
