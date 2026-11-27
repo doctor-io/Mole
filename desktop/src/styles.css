@@ -514,6 +514,9 @@ input[type='checkbox'] { accent-color: var(--accent); width: 15px; height: 15px;
 .entry-meta .num { font-weight: 600; }
 .entry-actions { display: flex; gap: 2px; padding-right: 8px; opacity: 0; transform: translateX(6px); transition: opacity 0.2s, transform 0.3s var(--spring); }
 .entries li:hover .entry-actions, .entry-actions:focus-within { opacity: 1; transform: none; }
+.entry-unsized .entry-icon { animation: breathe 1.6s ease-in-out infinite; }
+.entry-actions-on { opacity: 1; transform: none; }
+.measuring-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
 .large-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .large-files li { display: flex; align-items: center; gap: 8px; }
 

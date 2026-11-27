@@ -119,8 +119,14 @@ function analyze(p?: string): AnalyzeResult {
     size: Math.round(sizes[i] * GB),
     is_dir: !n.includes('.md'),
     cleanable: n === '.npm' || n === '.cache' || n === 'node_modules',
-    last_access: i % 3 === 0 ? '2 days ago' : i % 3 === 1 ? '3 months ago' : '1 year ago',
+    last_access: new Date(Date.now() - [2 * 864e5, 90 * 864e5, 400 * 864e5][i % 3]).toISOString(),
   }));
+  if (!p) {
+    entries.splice(2, 0, { name: 'OrbStack Data', path: '/Users/me/Library/Group Containers/HUAQ24HBR6.dev.orbstack/data', size: 0, is_dir: true, cleanable: false, last_access: '', scan_status: 'unavailable' } as typeof entries[number]);
+  }
+  if (p?.includes('orbstack')) {
+    return { path: p, overview: false, entries: [], total_size: 137.5 * GB, scan_status: 'complete' };
+  }
   return {
     path: base,
     overview: !p,
@@ -215,7 +221,7 @@ export const mockApi: BurrowApi = {
   setSettings: async (s) => (settings = { ...settings, ...s }),
   status: async () => status(),
   analyze: async (p) => {
-    await new Promise((r) => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, p?.includes('orbstack') ? 2500 : 700));
     return analyze(p);
   },
   apps: async () => {
