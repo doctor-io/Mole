@@ -1,0 +1,146 @@
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import type { ChildProcess } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseCleanPreview } from '../src/shared/cleanPreview';
+import type { AnalyzeResult, AppEntry, HistoryResult, Settings, StatusSnapshot, TaskKind } from '../src/shared/types';
+import { describeMo, openInTerminal, readCleanList, resolveMo, runJson, startTask } from './mole';
+
+const DEFAULT_SETTINGS: Settings = { moPath: null, statusIntervalSec: 3 };
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+let settings: Settings = { ...DEFAULT_SETTINGS };
+
+async function loadSettings() {
+  try {
+    settings = { ...DEFAULT_SETTINGS, ...JSON.parse(await fs.readFile(settingsFile(), 'utf8')) };
+  } catch {
+    settings = { ...DEFAULT_SETTINGS };
+  }
+}
+
+function moPath(): string {
+  const p = resolveMo(settings.moPath).path;
+  if (!p) throw new Error('Mole CLI not found. Build the fork (make build) or install it (brew install mole), or set its path in Settings.');
+  return p;
+}
+
+let win: BrowserWindow | null = null;
+const tasks = new Map<string, ChildProcess>();
+let taskSeq = 0;
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1180,
+    height: 780,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Burrow',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 18, y: 18 },
+    vibrancy: 'sidebar',
+    visualEffectState: 'followWindow',
+    backgroundColor: '#00000000',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.once('ready-to-show', () => win?.show());
+
+  // Links open in the default browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) void win.loadURL(devUrl);
+  else void win.loadFile(path.join(__dirname, '../dist/index.html'));
+}
+
+function registerIpc() {
+  ipcMain.handle('info', () => describeMo(settings.moPath));
+  ipcMain.handle('settings:get', () => settings);
+  ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
+    settings = { ...settings, ...patch };
+    await fs.mkdir(path.dirname(settingsFile()), { recursive: true });
+    await fs.writeFile(settingsFile(), JSON.stringify(settings, null, 2));
+    return settings;
+  });
+
+  ipcMain.handle('status', () => runJson<StatusSnapshot>(moPath(), ['status', '--json'], 30_000));
+  ipcMain.handle('analyze', (_e, target?: string) => {
+    const args = ['analyze', '--json'];
+    if (target) args.push(target);
+    return runJson<AnalyzeResult>(moPath(), args, 10 * 60_000);
+  });
+  // `uninstall --list` prints JSON whenever stdout is not a terminal.
+  ipcMain.handle('apps', () => runJson<AppEntry[]>(moPath(), ['uninstall', '--list'], 5 * 60_000));
+  ipcMain.handle('history', (_e, limit = 50) =>
+    runJson<HistoryResult>(moPath(), ['history', '--json', '--limit', String(limit)], 30_000),
+  );
+  ipcMain.handle('clean:preview', async () => {
+    const text = await readCleanList();
+    return text ? parseCleanPreview(text) : null;
+  });
+
+  ipcMain.handle('task:run', (e, kind: TaskKind) => {
+    const taskId = `t${++taskSeq}`;
+    const sender = e.sender;
+    const child = startTask(moPath(), kind, {
+      onLine: (stream, line) => !sender.isDestroyed() && sender.send('task:line', { taskId, stream, line }),
+      onExit: (code, signal) => {
+        tasks.delete(taskId);
+        if (!sender.isDestroyed()) sender.send('task:exit', { taskId, code, signal });
+      },
+    });
+    tasks.set(taskId, child);
+    return taskId;
+  });
+  // SIGINT matches Ctrl-C, which Mole handles as a clean cancel.
+  ipcMain.handle('task:cancel', (_e, taskId: string) => {
+    tasks.get(taskId)?.kill('SIGINT');
+  });
+
+  ipcMain.handle('shell:reveal', (_e, p: string) => shell.showItemInFolder(p));
+  ipcMain.handle('shell:trash', async (_e, p: string) => {
+    const home = os.homedir();
+    if (!path.isAbsolute(p) || !(p === home || p.startsWith(home + path.sep)) || p === home) {
+      throw new Error('Only items inside your home folder can be moved to the Trash from Burrow.');
+    }
+    const { response } = await dialog.showMessageBox(win!, {
+      type: 'warning',
+      buttons: ['Move to Trash', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      message: `Move “${path.basename(p)}” to the Trash?`,
+      detail: p,
+    });
+    if (response !== 0) throw new Error('cancelled');
+    await shell.trashItem(p);
+  });
+  ipcMain.handle('shell:terminal', (_e, args: string[]) => openInTerminal(moPath(), args));
+  ipcMain.handle('dialog:folder', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'showHiddenFiles'] });
+    return r.canceled ? null : r.filePaths[0] ?? null;
+  });
+}
+
+app.whenReady().then(async () => {
+  await loadSettings();
+  registerIpc();
+  createWindow();
+  app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
+});
+
+app.on('before-quit', () => {
+  for (const t of tasks.values()) t.kill('SIGINT');
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
