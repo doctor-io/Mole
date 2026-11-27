@@ -19,7 +19,7 @@ const lineSubs = new Set<(l: TaskLine) => void>();
 const exitSubs = new Set<(e: TaskExit) => void>();
 const timers = new Map<string, number>();
 let seq = 0;
-let settings: Settings = { moPath: null, statusIntervalSec: 3 };
+let settings: Settings = { moPath: null, statusIntervalSec: 3, openAtLogin: true };
 let cleanedOnce = false;
 
 const jitter = (base: number, spread: number) => Math.max(0, base + (Math.random() - 0.5) * spread);

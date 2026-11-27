@@ -200,6 +200,8 @@ export interface MoleInfo {
 export interface Settings {
   moPath: string | null;
   statusIntervalSec: number;
+  /** Start Burrow when you log in (installed app only). */
+  openAtLogin: boolean;
 }
 
 export interface BurrowApi {

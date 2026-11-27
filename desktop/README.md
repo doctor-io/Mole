@@ -57,14 +57,19 @@ npm install
 npm run dev
 ```
 
-Package an unsigned `.app` for yourself:
+Build an installer for yourself:
 
 ```bash
-npm run package        # → desktop/release/mac-arm64/Burrow.app
+npm run dist           # → desktop/release/Burrow-<version>-<arch>.dmg
 ```
 
-Drag `Burrow.app` to `/Applications`. Because it is unsigned, the first launch needs
-right-click → Open (or `xattr -dr com.apple.quarantine /Applications/Burrow.app`).
+Open the DMG and drag Burrow to Applications. The installed app adds itself as a
+login item on first launch; turn that off in Settings → General → Open at login
+(or System Settings → General → Login Items). Dev mode never registers a login item.
+
+The app is unsigned. A DMG you built yourself is not quarantined, so it opens
+normally; a copy downloaded from elsewhere needs right-click → Open once.
+`npm run package` builds only the `.app` folder, for quick checks.
 
 ### Which `mole` it uses
 

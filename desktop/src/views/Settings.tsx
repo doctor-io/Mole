@@ -52,6 +52,21 @@ export function Settings({ info, settings, onChange }: { info: MoleInfo | null; 
         </label>
       </Card>
 
+      <Card title="General">
+        <label className="toggle-row">
+          <span className="grow">
+            <strong>Open at login</strong>
+            <span className="muted small"> · start Burrow when you log in to your Mac. Applies to the installed app.</span>
+          </span>
+          <input
+            type="checkbox"
+            className="switch"
+            checked={settings.openAtLogin}
+            onChange={(e) => save({ openAtLogin: e.target.checked })}
+          />
+        </label>
+      </Card>
+
       <Card title="Status">
         <label className="field">
           <span>Refresh every</span>

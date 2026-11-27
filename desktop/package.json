@@ -31,10 +31,31 @@
     "mac": {
       "category": "public.app-category.utilities",
       "target": [
-        "dir"
+        "dmg"
       ],
       "identity": null
-    }
+    },
+    "dmg": {
+      "title": "Burrow",
+      "contents": [
+        {
+          "x": 150,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 390,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      }
+    },
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

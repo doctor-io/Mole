@@ -7,7 +7,7 @@ import { parseCleanPreview } from '../src/shared/cleanPreview';
 import type { AnalyzeResult, AppEntry, HistoryResult, Settings, StatusSnapshot, TaskKind } from '../src/shared/types';
 import { describeMo, openInTerminal, readCleanList, resolveMo, runJson, startTask, taskPlan } from './mole';
 
-const DEFAULT_SETTINGS: Settings = { moPath: null, statusIntervalSec: 3 };
+const DEFAULT_SETTINGS: Settings = { moPath: null, statusIntervalSec: 3, openAtLogin: true };
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings: Settings = { ...DEFAULT_SETTINGS };
 
@@ -17,6 +17,15 @@ async function loadSettings() {
   } catch {
     settings = { ...DEFAULT_SETTINGS };
   }
+}
+
+/**
+ * Registers Burrow as a login item. Only the installed app does this: in dev
+ * the executable is the shared Electron binary, which must never auto-start.
+ */
+function applyLoginItem() {
+  if (!app.isPackaged || process.platform !== 'darwin') return;
+  app.setLoginItemSettings({ openAtLogin: settings.openAtLogin });
 }
 
 function moPath(): string {
@@ -71,6 +80,7 @@ function registerIpc() {
     settings = { ...settings, ...patch };
     await fs.mkdir(path.dirname(settingsFile()), { recursive: true });
     await fs.writeFile(settingsFile(), JSON.stringify(settings, null, 2));
+    if ('openAtLogin' in patch) applyLoginItem();
     return settings;
   });
 
@@ -149,6 +159,7 @@ app.whenReady().then(async () => {
     if (!icon.isEmpty()) app.dock?.setIcon(icon);
   }
   await loadSettings();
+  applyLoginItem();
   registerIpc();
   createWindow();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());

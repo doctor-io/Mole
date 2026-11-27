@@ -54,7 +54,7 @@ export function App() {
 function Shell() {
   const [view, setView] = useState<View>(initialView);
   const [info, setInfo] = useState<MoleInfo | null>(null);
-  const [settings, setSettings] = useState<S>({ moPath: null, statusIntervalSec: 3 });
+  const [settings, setSettings] = useState<S>({ moPath: null, statusIntervalSec: 3, openAtLogin: true });
   // Screens stay mounted after the first visit so scroll and results survive tab switches.
   const [visited, setVisited] = useState<Set<View>>(() => new Set([view]));
   const { task } = useTasks();
